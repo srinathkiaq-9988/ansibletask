@@ -1,0 +1,44 @@
+- name: Install Harbor
+  hosts: all
+  become: true
+  tasks:
+    - name: Download installer
+      ansible.builtin.get_url:
+        url: https://github.com/goharbor/harbor/releases/download/v2.15.2/harbor-online-installer-v2.15.2.tgz
+        dest: /opt/harbor-installer.tgz
+
+    - name: Extract installer
+      ansible.builtin.unarchive:
+        src: /opt/harbor-installer.tgz
+        dest: /opt
+        remote_src: true
+
+    - name: Create config file
+      ansible.builtin.copy:
+        src: /opt/harbor/harbor.yml.tmpl
+        dest: /opt/harbor/harbor.yml
+        remote_src: true
+        force: false
+
+    - name: Set hostname
+      ansible.builtin.replace:
+        path: /opt/harbor/harbor.yml
+        regexp: '^hostname: .*'
+        replace: 'hostname: {{ inventory_hostname }}'
+
+    - name: Set HTTP port
+      ansible.builtin.replace:
+        path: /opt/harbor/harbor.yml
+        regexp: '^  port: 80$'
+        replace: '  port: 8081'
+
+    - name: Remove HTTPS section
+      ansible.builtin.replace:
+        path: /opt/harbor/harbor.yml
+        regexp: '^https:\n(?:  .*\n)+'
+        replace: ''
+
+    - name: Run installer
+      ansible.builtin.command: ./install.sh
+      args:
+        chdir: /opt/harbor
